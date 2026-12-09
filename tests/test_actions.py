@@ -33,17 +33,35 @@ def labels(con):
 
 
 def test_only_on_ball_actions_are_kept_and_renamed(con):
-    for i, type_ in enumerate(["Pass", "Ball Receipt*", "Carry", "Pressure", "Dribble",
-                               "Interception", "Clearance", "Foul Committed", "Miscontrol",
-                               "Duel", "Goal Keeper", "Ball Recovery"]):
-        add_event(con, i, type_)
-
-    # Receipts, pressures and recoveries aren't SPADL actions, and duels and
-    # keeper events can't be told apart in our table
-    assert build_actions(con) == 7
-    assert [t for t, _, _ in labels(con)] == [
-        "pass", "carry", "dribble", "interception", "clearance", "foul", "bad_touch"
+    events = [
+        ("Pass", {}), ("Ball Receipt*", {}), ("Carry", {}), ("Pressure", {}),
+        ("Dribble", {}), ("Duel", {"duel_type": "Tackle"}), ("Duel", {"duel_type": "Aerial Lost"}),
+        ("Interception", {}), ("Clearance", {}), ("Goal Keeper", {"goalkeeper_type": "Shot Saved"}),
+        ("Goal Keeper", {"goalkeeper_type": "Shot Faced"}),
+        ("Goal Keeper", {"goalkeeper_type": "Collected"}), ("Goal Keeper", {"goalkeeper_type": "Punch"}),
+        ("Foul Committed", {}), ("Miscontrol", {}), ("Ball Recovery", {}),
     ]
+    for i, (type_, extra) in enumerate(events):
+        add_event(con, i, type_, **extra)
+
+    # Receipts, pressures, recoveries, lost aerial duels and "shot faced" are not SPADL actions
+    assert build_actions(con) == 11
+    assert [t for t, _, _ in labels(con)] == [
+        "pass", "carry", "dribble", "tackle", "interception", "clearance", "keeper_save",
+        "keeper_claim", "keeper_punch", "foul", "bad_touch",
+    ]
+
+
+def test_tackles_interceptions_and_saves_can_fail(con):
+    add_event(con, 0, "Duel", duel_type="Tackle", duel_outcome="Lost In Play")
+    add_event(con, 1, "Duel", duel_type="Tackle", duel_outcome="Won")
+    add_event(con, 2, "Interception", interception_outcome="Lost Out")
+    add_event(con, 3, "Goal Keeper", goalkeeper_type="Shot Saved", goalkeeper_outcome="In Play Danger")
+    add_event(con, 4, "Goal Keeper", goalkeeper_type="Shot Saved", goalkeeper_outcome="Success")
+    build_actions(con)
+
+    success = [s for (s,) in con.execute("SELECT success FROM actions ORDER BY n").fetchall()]
+    assert success == [False, True, False, False, True]
 
 
 def test_the_action_and_the_nine_after_it_get_the_goal(con):
@@ -95,5 +113,5 @@ def test_success_and_end_of_each_action(con):
         ("pass", False, 90.0, 30.0),
         ("carry", True, 70.0, 45.0),
         ("dribble", False, 60.0, 40.0),     # a dribble ends where it starts
-        ("clearance", None, 60.0, 40.0),    # no outcome in our table
+        ("clearance", None, 60.0, 40.0),    # a clearance has no outcome
     ]

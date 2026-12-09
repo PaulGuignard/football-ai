@@ -2,15 +2,15 @@
 -- value models learn: does the team of the action score, or concede, within
 -- this action and the 9 that follow?
 --
--- The action types follow SPADL, the format of the VAEP paper. Passes,
--- carries, dribbles and shots are the actions we value. Interceptions,
--- clearances, fouls and bad touches are there for context, so that a ball
--- lost or won shows up in the sequence. Ball receipts, pressures and ball
--- recoveries are left out, as in SPADL.
--- Tackles and keeper actions are missing because our events table can't
--- tell them apart from the rest. StatsBomb's Duel mixes tackles with lost
--- aerial duels, and its Goal Keeper events mix saves and claims with "shot
--- faced" and "goal conceded", which only echo the shot before them.
+-- The action types and their outcomes follow SPADL, the format of the VAEP
+-- paper, as converted from StatsBomb by the socceraction library. Passes,
+-- carries, dribbles and shots are the actions we value. Tackles,
+-- interceptions, clearances, keeper actions, fouls and bad touches are there
+-- so that a ball won or lost shows up where it happens. Without them, the
+-- first pass after a save would take the credit for the save.
+-- Left out, as in SPADL: ball receipts, pressures, ball recoveries, lost
+-- aerial duels, and the keeper's "shot faced" and "goal conceded", which
+-- only echo the shot before them.
 -- Penalties are left out, like in the xG model, and own goals too: there are
 -- only 128 and no action of the scoring team leads to them.
 CREATE OR REPLACE TABLE actions AS
@@ -24,15 +24,19 @@ WITH kept AS (
         second,
         team,
         player,
-        CASE type
-            WHEN 'Pass' THEN 'pass'
-            WHEN 'Carry' THEN 'carry'
-            WHEN 'Dribble' THEN 'dribble'
-            WHEN 'Shot' THEN 'shot'
-            WHEN 'Interception' THEN 'interception'
-            WHEN 'Clearance' THEN 'clearance'
-            WHEN 'Foul Committed' THEN 'foul'
-            WHEN 'Miscontrol' THEN 'bad_touch'
+        CASE
+            WHEN type = 'Pass' THEN 'pass'
+            WHEN type = 'Carry' THEN 'carry'
+            WHEN type = 'Dribble' THEN 'dribble'
+            WHEN type = 'Shot' THEN 'shot'
+            WHEN type = 'Duel' THEN 'tackle'
+            WHEN type = 'Interception' THEN 'interception'
+            WHEN type = 'Clearance' THEN 'clearance'
+            WHEN goalkeeper_type = 'Shot Saved' THEN 'keeper_save'
+            WHEN goalkeeper_type IN ('Collected', 'Keeper Sweeper') THEN 'keeper_claim'
+            WHEN goalkeeper_type = 'Punch' THEN 'keeper_punch'
+            WHEN type = 'Foul Committed' THEN 'foul'
+            WHEN type = 'Miscontrol' THEN 'bad_touch'
         END AS type,
         -- StatsBomb gives every action from the point of view of its own
         -- team, attacking towards x = 120
@@ -40,19 +44,28 @@ WITH kept AS (
         y,
         COALESCE(pass_end_x, carry_end_x, shot_end_x, x) AS end_x,
         COALESCE(pass_end_y, carry_end_y, shot_end_y, y) AS end_y,
-        -- A pass with no outcome reached a teammate. A carry always ends with
-        -- the ball still there. The other types have no outcome in our table
         CASE type
+            -- A pass with no outcome reached a teammate
             WHEN 'Pass' THEN pass_outcome IS NULL
             WHEN 'Carry' THEN TRUE
             WHEN 'Dribble' THEN dribble_outcome = 'Complete'
             WHEN 'Shot' THEN shot_outcome = 'Goal'
+            WHEN 'Duel' THEN duel_outcome IS DISTINCT FROM 'Lost In Play'
+                         AND duel_outcome IS DISTINCT FROM 'Lost Out'
+            WHEN 'Interception' THEN interception_outcome IS DISTINCT FROM 'Lost In Play'
+                                 AND interception_outcome IS DISTINCT FROM 'Lost Out'
+            WHEN 'Goal Keeper' THEN goalkeeper_outcome IS DISTINCT FROM 'In Play Danger'
+                                AND goalkeeper_outcome IS DISTINCT FROM 'No Touch'
         END AS success,
         type = 'Shot' AND shot_outcome = 'Goal' AS is_goal
     FROM events
-    WHERE type IN ('Pass', 'Carry', 'Dribble', 'Shot', 'Interception',
-                   'Clearance', 'Foul Committed', 'Miscontrol')
+    WHERE (type IN ('Pass', 'Carry', 'Dribble', 'Shot', 'Interception', 'Clearance',
+                    'Foul Committed', 'Miscontrol')
+           OR (type = 'Duel' AND duel_type = 'Tackle')
+           OR goalkeeper_type IN ('Shot Saved', 'Collected', 'Keeper Sweeper', 'Punch'))
       AND shot_type IS DISTINCT FROM 'Penalty'
+      -- A handful of keeper events have no location
+      AND x IS NOT NULL
 ),
 numbered AS (
     SELECT
