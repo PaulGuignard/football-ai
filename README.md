@@ -12,7 +12,9 @@ expected goals (xG) models are done, including a version that knows where the
 keeper and the defenders stand and a neural network tried against it. Every
 experiment is tracked in MLflow. A demo lets you drag a shooter and the
 players around him on a pitch and get the xG back from an API running in
-Docker. The value of every action comes next.
+Docker. A first version of the value of every action is done, with expected
+threat as a reference and VAEP. An assistant that answers scouting
+questions in plain language comes next.
 
 ![Dragging the players on the pitch and ticking options, the xG updates each time](docs/figures/demo.gif)
 
@@ -89,6 +91,25 @@ Docker. The value of every action comes next.
   together in the data, like a header from 50 yards, are ruled out. The
   inputs computed in Python for the API match the ones computed in SQL for
   training on all 37,481 shots, and a test checks it on every pull request.
+- **The value of every action, a first version.** The 2.97 million actions
+  of the four seasons are kept in order, with tackles, interceptions and
+  the keeper's saves as context. Expected threat gives a first reference
+  from where the ball is. VAEP then learns the chance of scoring and of
+  conceding within the next ten actions with gradient boosting and values
+  each action by how much it changes them.
+
+  | Chance of scoring, on the test matches | Log loss ↓ | AUC ↑ |
+  |---|---|---|
+  | Average rate | 0.0558 | 0.500 |
+  | Expected threat | | 0.763 |
+  | VAEP | 0.0442 | 0.815 |
+
+  Ranked on the danger they create with passes, carries and dribbles, the
+  top players of the test matches include Di María, Salah, Mahrez and
+  Joaquín. The models still run with default settings and the defensive
+  part of the value is not reliable yet, as the project log explains.
+
+  ![Expected threat of each zone of the pitch](docs/figures/xt_grid.png)
 
 Every step, decision and result is written up in the
 [project log](docs/project_log.md).
@@ -106,10 +127,11 @@ Every step, decision and result is written up in the
 4. ~~**Demo.** An app where you place a shot on a pitch and get its xG back
    from an API built with FastAPI and Docker.~~ Done.
 5. **Action values.** The chance of scoring before and after each action.
-   It is learnt from sequences of play with a small transformer.
-6. **AI agent.** Ask questions about players in plain language. The agent
-   queries the database, calls the models and searches football texts with
-   RAG.
+   A first version with expected threat and VAEP is done. Tuning, ratings
+   per 90 minutes and a transformer on longer sequences come later.
+6. **Scouting assistant.** Ask questions about players in plain language.
+   An LLM agent queries the action values and searches texts about the
+   players with RAG.
 
 ## Stack
 
@@ -120,7 +142,7 @@ Git. An LLM agent with RAG comes later.
 ## Project structure
 
 ```
-src/football_ai/    reusable code: features, xG models, MLflow tracking, the API
+src/football_ai/    reusable code: features, xG and action value models, MLflow tracking, the API
 app/                the Streamlit demo and its pitch component
 models/             the trained xG model served by the API
 tests/              pytest tests, run on every pull request
@@ -145,6 +167,8 @@ uv run python scripts/10_tune_boosting.py   # tune the boosting, log runs in MLf
 uv run python scripts/12_compare_feature_sets.py   # with and without positions
 uv run python scripts/13_compare_deep_sets.py      # the neural network
 uv run python scripts/16_monotonic_xg.py    # the distance constraint
+uv run python scripts/17_expected_threat.py # expected threat
+uv run python scripts/18_train_vaep.py      # the action values
 uv run mlflow ui --backend-store-uri sqlite:///mlflow.db   # browse the runs
 uv run pytest                               # run the tests
 ```

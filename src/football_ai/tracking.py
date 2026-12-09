@@ -5,7 +5,8 @@ and for test runs the trained model itself, so any result can be found and
 compared later in the MLflow UI. Two kinds of runs: test runs (a trained
 model scored once on the test matches) and cross-validation runs (a setting
 scored on folds of the training matches, to choose between settings). The
-Deep Sets network has its own pair of functions to save and reload it.
+Deep Sets network has its own pair of functions to save and reload it, and
+the action value models their own test run.
 """
 
 import tempfile
@@ -21,6 +22,7 @@ from sklearn.pipeline import Pipeline
 
 from football_ai.deep_sets import DeepSetsNetwork, DeepSetsXG
 from football_ai.model_store import TRUSTED_TYPES
+from football_ai.vaep import VAEP
 from football_ai.xg import evaluate, model_inputs, predict_xg
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -28,6 +30,9 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 TRACKING_URI = f"sqlite:///{PROJECT_ROOT / 'mlflow.db'}"
 ARTIFACTS_DIR = PROJECT_ROOT / "mlruns"
 EXPERIMENT = "xg"
+# Reading the action types as categories adds a small helper function to the
+# saved models, which skops wants trusted by name as well
+VAEP_TRUSTED_TYPES = TRUSTED_TYPES + ["functools.partial", "sklearn.utils.validation.check_array"]
 
 
 def use_experiment(
@@ -168,3 +173,32 @@ def load_deep_sets(run_id: str) -> DeepSetsXG:
     network.load_state_dict(torch.load(weights, weights_only=True))
     best_epoch = int(mlflow.get_run(run_id).data.metrics["best_epoch"])
     return DeepSetsXG(preparation, network, best_epoch)
+
+def log_vaep_run(
+    run_name: str,
+    model: VAEP,
+    settings: dict,
+    scores: pd.DataFrame,
+    references: dict[str, float],
+    sizes: dict[str, int],
+) -> None:
+    """Record the two action value models, scored on the test matches, as one run.
+
+    scores has one row per label ("scores", "concedes") and one column per
+    metric, as returned by vaep.evaluate_labels. references holds the
+    numbers to beat, e.g. the log loss of always predicting the average rate
+    or the AUC of expected threat. sizes says how many actions and matches
+    each set held.
+    """
+    with mlflow.start_run(run_name=run_name):
+        mlflow.set_tag("stage", "test")
+        mlflow.log_params({"model": "VAEP, HistGradientBoostingClassifier x2", **settings, **sizes})
+        for label, row in scores.iterrows():
+            mlflow.log_metrics({f"{label}_{metric}": float(value) for metric, value in row.items()})
+        mlflow.log_metrics(references)
+        for label in ("scores", "concedes"):
+            estimator = getattr(model, label)
+            mlflow.log_metric(f"{label}_n_trees", estimator.n_iter_)
+            mlflow.sklearn.log_model(
+                estimator, name=f"{label}_model", skops_trusted_types=VAEP_TRUSTED_TYPES
+            )

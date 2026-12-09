@@ -59,7 +59,15 @@ CREATE TABLE IF NOT EXISTS events (
     shot_first_time   BOOLEAN,
     shot_one_on_one   BOOLEAN,
     shot_statsbomb_xg DOUBLE,    -- StatsBomb's own xG, used as a benchmark
-    shot_key_pass_id  VARCHAR    -- event_id of the pass that led to the shot
+    shot_key_pass_id  VARCHAR,   -- event_id of the pass that led to the shot
+
+    -- Duels, interceptions and keeper actions, to tell a tackle from a lost
+    -- aerial duel and a save from a "shot faced" in the action values
+    duel_type            VARCHAR,
+    duel_outcome         VARCHAR,
+    interception_outcome VARCHAR,
+    goalkeeper_type      VARCHAR,
+    goalkeeper_outcome   VARCHAR
 );
 
 -- Where every visible player stands when a shot is taken, one row per player
