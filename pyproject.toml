@@ -40,6 +40,7 @@ app = [
 # The scouting assistant: reading Wikipedia for now, the LLM and RAG later
 assistant = [
     "requests>=2.32",
+    "sentence-transformers>=6.3.0",
 ]
 train = [
     "matplotlib>=3.10.9",
