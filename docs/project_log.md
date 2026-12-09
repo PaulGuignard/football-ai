@@ -910,3 +910,108 @@ Each comparison there stays fair because all its models shared the same
 folds, so they were not run again.
 
 **Next.** The value of every action, the main goal of the project.
+## The value of every action, a first version (28/11 to 09/12)
+
+**Why.** The xG only values shots. Most of what a player does is passing,
+carrying the ball or beating a man, and none of it shows up in the xG. The
+goal of this step is to give each of these actions a value by asking how
+much it changed the chances of scoring.
+
+**What counts as a goal soon after an action.** An action is labelled as
+followed by a goal when its team scores within the action itself and the
+nine after it. This is the window used in the VAEP paper (Decroos et al.,
+KDD 2019). Penalties and own goals are left out as they were for the xG,
+and a goal after half-time does not count for an action before it. When a
+pass, carry or dribble is followed by a goal it is in the same possession
+77.7% of the time, so the window mostly covers the attack itself and does
+not hand goals to actions that had nothing to do with them. The labels are
+very unbalanced. About 1 action in 100 is followed by a goal for its team
+and 1 in 500 by a goal for the other team.
+
+**The sequence of actions.** The models need to see what happened before
+each action, so the table `actions` keeps every action of a match in order.
+The types follow SPADL, the format used with VAEP, and the rules of
+socceraction, the library of its authors. Passes, carries, dribbles and
+shots are the actions that get a value. Tackles, interceptions,
+clearances, fouls, bad touches and the keeper's saves, claims and punches
+are kept as context, so that a ball won or lost shows up in the sequence.
+That makes 2,966,681 actions.
+
+Two kinds of StatsBomb events needed a closer look before being kept. Most
+"Duel" events are lost aerial duels and not tackles, so only the real
+tackles are kept. Many "Goal Keeper" events only echo the shot before them,
+such as "Shot Faced" or "Goal Conceded", so only real saves, claims and
+punches are kept. This needed five more columns from the raw events and a
+full reload of the database.
+
+**A first reference, expected threat.** Expected threat (xT, Karun Singh)
+cuts the pitch into 16 by 12 zones. With the ball in a zone a team either
+shoots or moves the ball, and the threat of a zone is the chance of scoring
+from there now or after the next moves. It is computed on the 1,213
+training matches by applying the formula again and again until it stops
+changing, which took 50 rounds. Threat goes from 0.002 in front of a team's
+own goal to 0.284 right in front of the other goal. A successful pass or
+carry is worth the threat where it ends minus the threat where it starts.
+
+![Expected threat of each zone of the pitch](figures/xt_grid.png)
+
+The players who add the most threat on the training matches are Özil, who
+made 19 assists in the Premier League that season, then Boudebouz, Neymar,
+Payet and Messi. xT only knows where
+the ball is, though. A failed pass gets no value at all, so losing the
+ball costs nothing.
+
+**VAEP.** Two gradient boosting models learn the chance of scoring and the
+chance of conceding within the next ten actions. They see the action and
+the two before it, with their type, success, start and end, distance to
+goal, whether the same team played them and the time between them, plus
+the score and the minute. Actions of the other team are turned round so
+that the whole situation is seen from one side of the pitch. The value of
+an action is how much it raised the chance of scoring minus how much it
+raised the chance of conceding. When the ball changes team the two chances
+swap sides, and after a goal or at the start of a half everything starts
+again from zero.
+
+| On the 304 test matches | Log loss | Average rate | AUC |
+|---|---|---|---|
+| Chance of scoring | 0.0442 | 0.0558 | 0.815 |
+| Chance of conceding | 0.0148 | 0.0145 | 0.775 |
+| xT, for the chance of scoring | | | 0.763 |
+
+The scoring model ranks the situations much better than xT, which confirms
+that what happened just before an action matters and not only where the
+ball is. The conceding model ranks well but its probabilities are a bit too
+high, 0.24% on average against 0.20% in reality, and its log loss is even
+slightly worse than always predicting the average. Both models still use
+the default settings and the conceding one needs tuning.
+
+The values make football sense. A goal is worth +0.83 and a missed shot
+-0.05. A successful dribble is worth +0.007 and a failed one -0.013. A
+completed pass is worth +0.003 and a lost one -0.005. A foul costs 0.010.
+
+**The keepers.** The first version left the keepers' actions out of the
+sequence, and three keepers came in the top seven for passes and carries.
+After a save the next action was the keeper's own pass, so the pass took
+the credit for the save. Keeping saves, claims and punches in the sequence
+fixed most of it, but the defensive part of the value still rewards keepers.
+When a keeper kicks the ball long, the chance of conceding goes down
+because the ball is now far from his goal. Summed over many matches this
+puts keepers at the top of the defensive value of passes, led by Guaita,
+Howard, Hennessey and Lloris. The first pass after a keeper's own action is
+also worth +0.007 on average in defence against +0.0002 for other passes.
+
+For the question of this project, who creates danger, players are ranked
+on the offensive value only. On the test matches the top of the list is Di
+María, Rincón, Dirar, Jouffre, Mário Rui, Lucas Pérez, Batshuayi, Salah,
+Joaquín and Mahrez, with no keeper.
+
+**Where this stops for now.** This is a first version. The models run with
+default settings, the conceding one is not well calibrated and the
+defensive value is not reliable yet. Player totals only cover the test
+matches and are not per 90 minutes, so they are a check and not a rating.
+Tuning both models by cross-validation, rating players per 90 minutes and
+comparing the boosting with a transformer that reads longer sequences are
+left for later.
+
+**Next.** An assistant that answers scouting questions in plain language.
+It will query these values and search texts about the players with RAG.
