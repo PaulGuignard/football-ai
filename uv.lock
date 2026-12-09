@@ -1418,7 +1418,7 @@ wheels = [
 name = "football-ai"
 version = "0.1.0"
 source = { editable = "." }
-default-groups = ["app", "dev", "train"]
+default-groups = ["app", "assistant", "dev", "train"]
 dependencies = [
     { name = "duckdb", version = "1.5.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "duckdb", version = "2.0.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
@@ -1437,6 +1437,9 @@ app = [
     { name = "requests" },
     { name = "streamlit", version = "1.65.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "streamlit", version = "1.67.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
+]
+assistant = [
+    { name = "requests" },
 ]
 dev = [
     { name = "httpx2", version = "2.14.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
@@ -1471,6 +1474,7 @@ app = [
     { name = "requests", specifier = ">=2.32" },
     { name = "streamlit", specifier = ">=1.65" },
 ]
+assistant = [{ name = "requests", specifier = ">=2.32" }]
 dev = [
     { name = "httpx2", specifier = ">=2.14" },
     { name = "pytest", specifier = ">=9.1.1" },
