@@ -1,0 +1,41 @@
+"""Ask the scouting assistant a question from the command line.
+
+Prints the answer, then the passages it was given, numbered like the
+citations in the answer, with the link to each page.
+
+Usage:
+    uv run python scripts/21_ask.py "Which wingers are known for their dribbling?"
+Needs:
+    GROQ_API_KEY in the .env file, and the player_chunks table from script 20
+"""
+
+import sys
+from pathlib import Path
+
+import duckdb
+
+from football_ai.assistant import ask, make_client
+from football_ai.retrieval import load_model
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+DB_PATH = PROJECT_ROOT / "data" / "football.duckdb"
+
+
+def main() -> None:
+    """Answer the question given on the command line."""
+    if len(sys.argv) < 2:
+        sys.exit('Usage: uv run python scripts/21_ask.py "your question"')
+    question = " ".join(sys.argv[1:])
+
+    client, model = make_client()
+    embedder = load_model()
+    with duckdb.connect(str(DB_PATH), read_only=True) as con:
+        answer = ask(question, con, embedder, client, model)
+
+    print(f"\n{answer.text}\n\nSources ({model}):")
+    for i, row in enumerate(answer.passages.itertuples(), start=1):
+        print(f"  [{i}] {row.title} | {row.section}  ({row.score:.3f})\n      {row.url}")
+
+
+if __name__ == "__main__":
+    main()
