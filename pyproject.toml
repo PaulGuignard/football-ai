@@ -39,6 +39,8 @@ app = [
 ]
 # The scouting assistant: reading Wikipedia for now, the LLM and RAG later
 assistant = [
+    "openai>=3.66.0",
+    "python-dotenv>=1.2.4",
     "requests>=2.32",
     "sentence-transformers>=6.3.0",
 ]
