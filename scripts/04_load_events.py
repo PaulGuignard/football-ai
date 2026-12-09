@@ -43,7 +43,8 @@ TEXT_COLUMNS = [
     "event_id", "possession_team", "play_pattern", "team", "player", "position",
     "type", "pass_height", "pass_body_part", "pass_type", "pass_outcome",
     "dribble_outcome", "shot_outcome", "shot_type", "shot_body_part",
-    "shot_technique", "shot_key_pass_id",
+    "shot_technique", "shot_key_pass_id", "duel_type", "duel_outcome",
+    "interception_outcome", "goalkeeper_type", "goalkeeper_outcome",
 ]
 NUMBER_COLUMNS = ["duration", "pass_length", "shot_statsbomb_xg"]
 # [x, y] lists split into two columns, much easier to query in SQL
