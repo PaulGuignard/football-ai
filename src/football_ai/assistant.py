@@ -12,6 +12,7 @@ and LLM_API_KEY in the .env file.
 """
 
 import os
+import re
 from dataclasses import dataclass
 
 import duckdb
@@ -19,7 +20,7 @@ import pandas as pd
 from dotenv import load_dotenv
 from openai import OpenAI
 
-from football_ai.retrieval import embed_query, search
+from football_ai.retrieval import KeywordIndex, embed_query, hybrid_search, search
 
 DEFAULT_BASE_URL = "https://api.groq.com/openai/v1"
 # Groq retired its Llama models in August 2026 and points to this one instead
@@ -102,16 +103,27 @@ def rewrite_question(client: OpenAI, model: str, question: str) -> str:
 def tidy(text: str) -> str:
     """The answer with plain [1] citations.
 
-    gpt-oss sometimes writes its citations with the wide brackets 【1】 it
-    was trained with, even when asked for [1].
+    gpt-oss was trained to cite web pages its own way, with wide brackets
+    and line numbers: 【1】 or [1†L1-L4]. Both become [1], like the list of
+    sources printed under the answer.
     """
-    return text.strip().replace("【", "[").replace("】", "]")
+    text = text.strip().replace("【", "[").replace("】", "]")
+    return re.sub(r"\[(\d+)†[^\]]*\]", r"[\1]", text)
 
 
 def ask(question: str, con: duckdb.DuckDBPyConnection, embedder, client: OpenAI,
-        model: str, k: int = PASSAGES) -> Answer:
-    """Find the passages for a question and have the LLM answer from them."""
-    passages = search(con, embed_query(embedder, question), k=k)
+        model: str, index: KeywordIndex | None = None, k: int = PASSAGES) -> Answer:
+    """Find the passages for a question and have the LLM answer from them.
+
+    With a keyword index the search is hybrid, the method that found the
+    right player most often in the evaluation (80% of questions against 73%
+    for meaning alone). Without one it searches by meaning only.
+    """
+    vector = embed_query(embedder, question)
+    if index is None:
+        passages = search(con, vector, k=k)
+    else:
+        passages = hybrid_search(con, index, vector, question, k=k)
     response = client.chat.completions.create(
         model=model,
         messages=build_messages(question, passages),

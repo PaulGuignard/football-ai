@@ -1,7 +1,8 @@
 """Ask the scouting assistant a question from the command line.
 
 Prints the answer, then the passages it was given, numbered like the
-citations in the answer, with the link to each page.
+citations in the answer, with the link to each page. The search is hybrid,
+meaning and keywords together, as chosen by the evaluation (script 22).
 
 Usage:
     uv run python scripts/21_ask.py "Which wingers are known for their dribbling?"
@@ -15,7 +16,7 @@ from pathlib import Path
 import duckdb
 
 from football_ai.assistant import ask, make_client
-from football_ai.retrieval import load_model
+from football_ai.retrieval import keyword_index, load_model
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DB_PATH = PROJECT_ROOT / "data" / "football.duckdb"
@@ -30,11 +31,12 @@ def main() -> None:
     client, model = make_client()
     embedder = load_model()
     with duckdb.connect(str(DB_PATH), read_only=True) as con:
-        answer = ask(question, con, embedder, client, model)
+        index = keyword_index(con)
+        answer = ask(question, con, embedder, client, model, index=index)
 
     print(f"\n{answer.text}\n\nSources ({model}):")
     for i, row in enumerate(answer.passages.itertuples(), start=1):
-        print(f"  [{i}] {row.title} | {row.section}  ({row.score:.3f})\n      {row.url}")
+        print(f"  [{i}] {row.title} | {row.section}\n      {row.url}")
 
 
 if __name__ == "__main__":

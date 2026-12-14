@@ -14,6 +14,7 @@ from football_ai.assistant import (
     make_client,
     tidy,
 )
+from football_ai.retrieval import KeywordIndex
 
 PASSAGES = pd.DataFrame({
     "title": ["Riyad Mahrez", "Mesut Özil"],
@@ -42,6 +43,12 @@ def test_the_rules_come_first_then_the_passages_and_the_question():
 def test_wide_brackets_become_plain_citations():
     """【1】 from gpt-oss reads as [1] like the list of sources."""
     assert tidy(" Dembélé won it【6】.\n") == "Dembélé won it[6]."
+
+
+def test_line_numbers_in_citations_are_dropped():
+    """[1†L1-L4] is gpt-oss pointing at lines of a web page: [1] is enough here."""
+    assert tidy("It is Torres[1†L1-L4][2†L1-L3].") == "It is Torres[1][2]."
+    assert tidy("It is Torres【1†L1-L4】.") == "It is Torres[1]."
 
 
 def test_a_missing_key_says_where_to_put_it(monkeypatch):
@@ -78,3 +85,28 @@ def test_the_llm_gets_the_passages_found_for_the_question():
     assert list(answer.passages["title"]) == ["Riyad Mahrez", "Petr Čech"]
     assert "[1] Riyad Mahrez" in sent["messages"][1]["content"]
     assert sent["model"] == "some-model"
+
+
+def test_with_a_keyword_index_the_search_is_hybrid():
+    """A nickname the vectors miss still reaches the LLM through the keywords."""
+    con = duckdb.connect()
+    con.execute("""
+        CREATE TABLE player_chunks AS
+        SELECT * FROM (VALUES
+            (0, 'Petr Čech', 'Style of play', 'A tall keeper.', 'u1', [1.0, 0.0]::FLOAT[2]),
+            (1, 'Fernando Torres', 'Introduction', 'Nicknamed El Niño.', 'u2', [0.0, 1.0]::FLOAT[2]),
+            (2, 'Gareth Bale', 'Introduction', 'A Welsh winger.', 'u3', [0.0, -1.0]::FLOAT[2])
+        ) AS t(chunk_id, title, section, text, url, embedding)
+    """)
+    # BM25 needs a few passages: with two, a word found in one has no weight
+    index = KeywordIndex([0, 1, 2], ["Petr Čech A tall keeper.",
+                                     "Fernando Torres Nicknamed El Niño.",
+                                     "Gareth Bale A Welsh winger."])
+    embedder = SimpleNamespace(encode=lambda text, **_: np.array([1.0, 0.0]))
+    message = SimpleNamespace(content="Torres [1].")
+    client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(
+        create=lambda **_: SimpleNamespace(choices=[SimpleNamespace(message=message)]))))
+
+    answer = ask("Who is El Niño?", con, embedder, client, "m", index=index, k=2)
+    assert set(answer.passages["title"]) == {"Petr Čech", "Fernando Torres"}
+    assert answer.passages["title"].iloc[0] == "Fernando Torres"
