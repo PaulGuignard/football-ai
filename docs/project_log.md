@@ -38,12 +38,11 @@ The plan goes step by step.
    and after each action and to take the difference as the value of the
    action. A small transformer will read the last actions to judge the
    current one.
-3. **An AI agent**, meaning a language model that decides by itself which
-   tool to use to answer a question. It will have three tools, which are SQL
-   queries on the database, the models above served through an API and a RAG
-   search over football texts such as event definitions and match reports.
-   That last one lets it explain and quote its sources instead of making
-   things up.
+3. **A scouting assistant**, meaning a language model that answers questions
+   about players in plain language. It searches texts about the players with
+   RAG, which lets it quote its sources instead of making things up. The
+   plan is to turn it into an agent that decides by itself whether to search
+   the texts or to query the action values.
 
 It's also my way of practising deep learning, generative AI, SQL and MLOps on
 a real problem rather than on toy examples.
@@ -910,6 +909,7 @@ Each comparison there stays fair because all its models shared the same
 folds, so they were not run again.
 
 **Next.** The value of every action, the main goal of the project.
+
 ## The value of every action, a first version (28/11 to 09/12)
 
 **Why.** The xG only values shots. Most of what a player does is passing,
@@ -1015,3 +1015,128 @@ left for later.
 
 **Next.** An assistant that answers scouting questions in plain language.
 It will query these values and search texts about the players with RAG.
+
+## A scouting assistant with RAG (09/12 to 14/12)
+
+`src/football_ai/wiki.py`, `src/football_ai/chunks.py`,
+`src/football_ai/retrieval.py`, `src/football_ai/assistant.py`,
+`src/football_ai/evaluation.py`, `scripts/19_fetch_player_pages.py` to
+`scripts/22_evaluate_retrieval.py`, `evaluation/rag_questions.json`
+
+**Why.** The models give numbers such as an xG or the value of a pass. A
+scout who is not a data scientist needs those numbers explained, and he also
+wants to know what kind of player he is looking at. The assistant answers
+questions in plain language from texts about the players. It uses RAG
+(retrieval-augmented generation). A search first finds the passages that
+match the question, then a language model writes the answer from those
+passages only and cites them. Every claim can be checked against its source
+and the model is not asked to answer from memory.
+
+**Which texts.** A RAG needs more text than fits in one prompt, otherwise
+the whole corpus could simply be given to the model. I first thought of the
+Laws of the Game and of the papers behind xT and VAEP, but the first has
+nothing to do with scouting and the second is only a few documents. The
+English Wikipedia pages of the players in the database fit the project. They
+describe each player's position, career and often his style of play. Their
+licence (CC BY-SA 4.0) allows this use as long as the source is credited.
+The texts stay in the local database and are never pushed to GitHub.
+
+**Linking the players to their pages.** StatsBomb gives full legal names
+such as "Fredy Alejandro Guarín Vásquez" while Wikipedia titles use the name
+people know, "Fredy Guarín". Many players also share a name. The script runs
+a few searches on the Wikipedia API for each player, from the full name to
+first name plus surname plus club. A page is kept only when it passes three
+checks.
+
+- Its first sentence says the person is a footballer, a soccer player or a
+  goalkeeper.
+- Two parts of the player's name appear in the title or in the first
+  sentence up to "is a", which is where Wikipedia writes the full and the
+  birth name.
+- One of his clubs from 2015/16 is named in the text or in the infobox.
+
+When two players get the same page it goes to the one whose name matches the
+title best. Reading the output line by line showed every rule to be needed.
+Teammates named early in short pages gave Daniele Gastaldello the page of
+his keeper. Seko Fofana, whose full name is Seko Mohamed Fofana, was given
+to Mohamed Fofana. StatsBomb sometimes doubles apostrophes as in "N''Golo".
+Short Italian and French pages name the clubs only in the infobox. Retired
+players are "football coaches" and Americans are "soccer players". Worst of
+all, a James Wilson of Manchester United was matched to the page of Jimmy
+Savile, whose full name starts the same way and whose page mentions football
+and Manchester further down. Each case became a test.
+
+2,160 of the 2,182 players got a page, which is 99%, for about 3 million
+words. The 62 pages whose title shares no word with the StatsBomb name were
+checked one by one and all are right, since they are nicknames such as Isco,
+Koke or Pepe. Pages go from 22 words to more than 17,000 for Neymar, so the
+assistant knows much more about famous players.
+
+**Passages and embeddings.** A question is compared with passages and not
+with whole pages. Each page is cut by section, keeping the path of headings
+such as "Club career > Leicester City", without the lists of references.
+Paragraphs are grouped into passages of at most 200 words that never mix
+two sections. That gives 30,579 passages with 95 words for the median one.
+Each passage becomes a vector with multilingual-e5-small, a model small
+enough for a laptop without a graphics card and able to match a question in
+French with a passage in English. The player's name is put in front of every
+passage, since many only say "he". The vectors are stored in DuckDB and the
+search computes the cosine similarity with all of them in SQL, which is fast
+enough at this size to need no index.
+
+**The answer.** The language model is gpt-oss-120b on Groq, whose free plan
+needs no card. It is called through the OpenAI client, so another provider
+or a local model only needs a different address in the `.env` file. It gets
+the question and six numbered passages with a few rules. It must use only
+the passages, cite them like [1], say so when they don't answer the question
+and reply in the language of the question. Asked for the favourite dish of
+Riyad Mahrez, it found six passages about him and answered that none of them
+mentions it.
+
+**Measuring the search.** 30 questions with known answers check the search
+alone, since no answer can be right if the right passage never reaches the
+model. Ten describe a profile such as a goalkeeper who saves penalties, five
+ask the same in French and fifteen ask for a fact such as a nickname or a
+record. Each question lists the players accepted as an answer. The hit rate
+at 5 is the share of questions with an accepted player in the first five
+passages. The mean reciprocal rank is 1 when that player comes first, 1/2
+when he comes second and so on. Five ways of searching were compared and
+logged in MLflow.
+
+- By meaning with the embeddings.
+- By keywords with BM25, the classic ranking of search engines, which gives
+  more weight to rare words like a nickname.
+- Hybrid, where both rankings are merged by reciprocal rank fusion.
+- The first and the third with the question rewritten in English by the
+  language model.
+
+The rewriting looked best at first with 93%. Reading the rewritten questions
+showed why. The model added the answer from memory, as in "Jamie Vardy 11
+consecutive matches", and once got it wrong with Pirlo for "Il Principino",
+who is Marchisio. It was then told never to add a name, but it still does on
+four questions in French, so its scores stay a little inflated. The fair
+comparison is between the methods that don't use the language model.
+
+| Search | Hit rate at 5 | Facts | Profiles | In French | MRR |
+|---|---|---|---|---|---|
+| By meaning | 73% | 80% | 67% | 60% | 0.48 |
+| By keywords | 53% | 53% | 53% | 30% | 0.31 |
+| **Hybrid** | **80%** | **93%** | 67% | 50% | 0.49 |
+
+**Decision.** The assistant now searches with the hybrid method. The
+keywords catch what the vectors blur, such as "El Niño", which now brings up
+Fernando Torres in first place. It needs no call to the language model, so
+it costs nothing and adds no bias.
+
+**Limits.** 30 questions is a first test bench and each question weighs 3.3
+points, so a gap of one or two questions proves nothing. Some lists of
+accepted players are too narrow. Willian, Insigne and Mertens came up for a
+fast winger who dribbles and counted as misses. I left the lists as they
+were, since widening them after seeing the results would bend the test.
+Questions in French remain the weak point, because keywords can't match
+French words with English pages.
+
+**Next.** Help the questions in French, either with a plain translation that
+is checked for added names or with a reranker that reads the best passages
+again. Then turn the assistant into an agent that can also query the action
+values, and give it a chat page in the demo.
