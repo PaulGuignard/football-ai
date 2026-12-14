@@ -1,0 +1,380 @@
+[
+  {
+    "id": 1,
+    "question": "goalkeeper who is a penalty specialist",
+    "language": "en",
+    "kind": "profile",
+    "expected": [
+      "Samir Handanović",
+      "Diego Alves",
+      "Emiliano Viviano",
+      "Andrea Consigli",
+      "Antonio Mirante",
+      "Gianluigi Donnarumma"
+    ]
+  },
+  {
+    "id": 2,
+    "question": "creative playmaker known for his vision and assists",
+    "language": "en",
+    "kind": "profile",
+    "expected": [
+      "Mesut Özil",
+      "Cesc Fàbregas",
+      "Javier Pastore",
+      "David Silva",
+      "Bernardo Silva",
+      "Kevin De Bruyne",
+      "Juan Mata"
+    ]
+  },
+  {
+    "id": 3,
+    "question": "tall target man who is strong in the air",
+    "language": "en",
+    "kind": "profile",
+    "expected": [
+      "Peter Crouch",
+      "Andy Carroll",
+      "Olivier Giroud",
+      "Fernando Llorente",
+      "Mario Mandžukić",
+      "Graziano Pellè",
+      "Rudy Gestede",
+      "Christian Benteke"
+    ]
+  },
+  {
+    "id": 4,
+    "question": "fast winger who dribbles past defenders",
+    "language": "en",
+    "kind": "profile",
+    "expected": [
+      "Kingsley Coman",
+      "Riyad Mahrez",
+      "Wilfried Zaha",
+      "Adama Traoré (footballer, born 1996)",
+      "Ousmane Dembélé",
+      "Yannick Bolasie",
+      "Jesús Navas",
+      "Gareth Bale",
+      "Neymar",
+      "Eden Hazard"
+    ]
+  },
+  {
+    "id": 5,
+    "question": "defensive midfielder who wins the ball back",
+    "language": "en",
+    "kind": "profile",
+    "expected": [
+      "N'Golo Kanté",
+      "Sergio Busquets",
+      "Javier Mascherano",
+      "Grzegorz Krychowiak",
+      "Nemanja Matić",
+      "Morgan Schneiderlin",
+      "Casemiro",
+      "Gary Medel",
+      "Cheick Tioté"
+    ]
+  },
+  {
+    "id": 6,
+    "question": "free kick specialist",
+    "language": "en",
+    "kind": "profile",
+    "expected": [
+      "Miralem Pjanić",
+      "Dimitri Payet",
+      "Christian Eriksen",
+      "Gylfi Sigurðsson",
+      "Sebastian Larsson",
+      "Lionel Messi",
+      "Cristiano Ronaldo"
+    ]
+  },
+  {
+    "id": 7,
+    "question": "attacking full-back who gets forward and crosses",
+    "language": "en",
+    "kind": "profile",
+    "expected": [
+      "Dani Alves",
+      "Marcelo (footballer, born 1988)",
+      "Jordi Alba",
+      "Leighton Baines",
+      "Héctor Bellerín",
+      "Kyle Walker",
+      "Benjamin Mendy",
+      "Layvin Kurzawa",
+      "Alex Sandro"
+    ]
+  },
+  {
+    "id": 8,
+    "question": "goalkeeper who is good with his feet and plays out from the back",
+    "language": "en",
+    "kind": "profile",
+    "expected": [
+      "Marc-André ter Stegen",
+      "Claudio Bravo",
+      "Hugo Lloris",
+      "Pepe Reina"
+    ]
+  },
+  {
+    "id": 9,
+    "question": "central defender who is strong in the air and in duels",
+    "language": "en",
+    "kind": "profile",
+    "expected": [
+      "Giorgio Chiellini",
+      "Robert Huth",
+      "Wes Morgan",
+      "Kalidou Koulibaly",
+      "Virgil van Dijk",
+      "Diego Godín",
+      "Sergio Ramos",
+      "Gerard Piqué",
+      "Vincent Kompany",
+      "Kostas Manolas"
+    ]
+  },
+  {
+    "id": 10,
+    "question": "prolific striker and clinical finisher",
+    "language": "en",
+    "kind": "profile",
+    "expected": [
+      "Gonzalo Higuaín",
+      "Luis Suárez (Uruguayan footballer)",
+      "Cristiano Ronaldo",
+      "Zlatan Ibrahimović",
+      "Edinson Cavani",
+      "Harry Kane",
+      "Sergio Agüero",
+      "Jamie Vardy",
+      "Mauro Icardi",
+      "Ciro Immobile"
+    ]
+  },
+  {
+    "id": 11,
+    "question": "un gardien spécialiste des penaltys",
+    "language": "fr",
+    "kind": "profile",
+    "expected": [
+      "Samir Handanović",
+      "Diego Alves",
+      "Emiliano Viviano",
+      "Andrea Consigli",
+      "Antonio Mirante",
+      "Gianluigi Donnarumma"
+    ]
+  },
+  {
+    "id": 12,
+    "question": "un milieu créatif qui fait de bonnes passes",
+    "language": "fr",
+    "kind": "profile",
+    "expected": [
+      "Mesut Özil",
+      "Cesc Fàbregas",
+      "Javier Pastore",
+      "David Silva",
+      "Bernardo Silva",
+      "Kevin De Bruyne",
+      "Juan Mata"
+    ]
+  },
+  {
+    "id": 13,
+    "question": "un attaquant grand et fort de la tête",
+    "language": "fr",
+    "kind": "profile",
+    "expected": [
+      "Peter Crouch",
+      "Andy Carroll",
+      "Olivier Giroud",
+      "Fernando Llorente",
+      "Mario Mandžukić",
+      "Graziano Pellè",
+      "Rudy Gestede",
+      "Christian Benteke"
+    ]
+  },
+  {
+    "id": 14,
+    "question": "un ailier rapide qui dribble beaucoup",
+    "language": "fr",
+    "kind": "profile",
+    "expected": [
+      "Kingsley Coman",
+      "Riyad Mahrez",
+      "Wilfried Zaha",
+      "Adama Traoré (footballer, born 1996)",
+      "Ousmane Dembélé",
+      "Yannick Bolasie",
+      "Jesús Navas",
+      "Gareth Bale",
+      "Neymar",
+      "Eden Hazard"
+    ]
+  },
+  {
+    "id": 15,
+    "question": "un défenseur central solide dans les duels aériens",
+    "language": "fr",
+    "kind": "profile",
+    "expected": [
+      "Giorgio Chiellini",
+      "Robert Huth",
+      "Wes Morgan",
+      "Kalidou Koulibaly",
+      "Virgil van Dijk",
+      "Diego Godín",
+      "Sergio Ramos",
+      "Gerard Piqué",
+      "Vincent Kompany",
+      "Kostas Manolas"
+    ]
+  },
+  {
+    "id": 16,
+    "question": "Which striker scored in 11 consecutive Premier League matches?",
+    "language": "en",
+    "kind": "fact",
+    "expected": [
+      "Jamie Vardy"
+    ]
+  },
+  {
+    "id": 17,
+    "question": "Which midfielder joined Leicester from Caen in 2015?",
+    "language": "en",
+    "kind": "fact",
+    "expected": [
+      "N'Golo Kanté"
+    ]
+  },
+  {
+    "id": 18,
+    "question": "Which winger joined Leicester from Le Havre?",
+    "language": "en",
+    "kind": "fact",
+    "expected": [
+      "Riyad Mahrez"
+    ]
+  },
+  {
+    "id": 19,
+    "question": "Who broke the Serie A record for goals in a season in 2015–16?",
+    "language": "en",
+    "kind": "fact",
+    "expected": [
+      "Gonzalo Higuaín"
+    ]
+  },
+  {
+    "id": 20,
+    "question": "Which goalkeeper made his Serie A debut for Milan at 16?",
+    "language": "en",
+    "kind": "fact",
+    "expected": [
+      "Gianluigi Donnarumma"
+    ]
+  },
+  {
+    "id": 21,
+    "question": "Which player had the most assists in the 2015–16 Premier League?",
+    "language": "en",
+    "kind": "fact",
+    "expected": [
+      "Mesut Özil"
+    ]
+  },
+  {
+    "id": 22,
+    "question": "Which Spanish striker is nicknamed \"El Niño\"?",
+    "language": "en",
+    "kind": "fact",
+    "expected": [
+      "Fernando Torres"
+    ]
+  },
+  {
+    "id": 23,
+    "question": "Which Italian midfielder is nicknamed \"Il Principino\"?",
+    "language": "en",
+    "kind": "fact",
+    "expected": [
+      "Claudio Marchisio"
+    ]
+  },
+  {
+    "id": 24,
+    "question": "Which players formed the \"MSN\" attack at Barcelona?",
+    "language": "en",
+    "kind": "fact",
+    "expected": [
+      "Lionel Messi",
+      "Luis Suárez (Uruguayan footballer)",
+      "Neymar"
+    ]
+  },
+  {
+    "id": 25,
+    "question": "Who won the Ballon d'Or in 2025?",
+    "language": "en",
+    "kind": "fact",
+    "expected": [
+      "Ousmane Dembélé"
+    ]
+  },
+  {
+    "id": 26,
+    "question": "Quel défenseur a égalisé à la 93e minute de la finale de la Ligue des champions 2014 ?",
+    "language": "fr",
+    "kind": "fact",
+    "expected": [
+      "Sergio Ramos"
+    ]
+  },
+  {
+    "id": 27,
+    "question": "Quel joueur gallois est passé de Tottenham au Real Madrid pour un transfert record ?",
+    "language": "fr",
+    "kind": "fact",
+    "expected": [
+      "Gareth Bale"
+    ]
+  },
+  {
+    "id": 28,
+    "question": "Quel jeune attaquant de Monaco a battu le record de précocité de Thierry Henry au club ?",
+    "language": "fr",
+    "kind": "fact",
+    "expected": [
+      "Kylian Mbappé"
+    ]
+  },
+  {
+    "id": 29,
+    "question": "Quel international islandais jouait à Swansea ?",
+    "language": "fr",
+    "kind": "fact",
+    "expected": [
+      "Gylfi Sigurðsson"
+    ]
+  },
+  {
+    "id": 30,
+    "question": "Quel défenseur néerlandais est passé de Southampton à Liverpool pour un record ?",
+    "language": "fr",
+    "kind": "fact",
+    "expected": [
+      "Virgil van Dijk"
+    ]
+  }
+]

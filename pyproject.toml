@@ -37,6 +37,14 @@ app = [
     "requests>=2.32",
     "streamlit>=1.65",
 ]
+# The scouting assistant: reading Wikipedia for now, the LLM and RAG later
+assistant = [
+    "openai>=3.66.0",
+    "python-dotenv>=1.2.4",
+    "rank-bm25>=0.2.2",
+    "requests>=2.32",
+    "sentence-transformers>=6.3.0",
+]
 train = [
     "matplotlib>=3.10.9",
     "mlflow>=3.18.0",
@@ -48,7 +56,7 @@ train = [
 # A plain `uv sync` still installs everything. The API image asks for
 # `--no-default-groups` and the demo image for `--only-group app`
 [tool.uv]
-default-groups = ["dev", "train", "app"]
+default-groups = ["dev", "train", "app", "assistant"]
 
 # PyTorch's CPU build: no graphics card needed, and far lighter than the
 # default Linux build, which ships the NVIDIA libraries

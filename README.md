@@ -13,8 +13,10 @@ keeper and the defenders stand and a neural network tried against it. Every
 experiment is tracked in MLflow. A demo lets you drag a shooter and the
 players around him on a pitch and get the xG back from an API running in
 Docker. A first version of the value of every action is done, with expected
-threat as a reference and VAEP. An assistant that answers scouting
-questions in plain language comes next.
+threat as a reference and VAEP. A scouting assistant now answers questions
+about players in plain language with RAG over their Wikipedia pages, and it
+cites its sources. Turning it into an agent that also queries the action
+values comes next.
 
 ![Dragging the players on the pitch and ticking options, the xG updates each time](docs/figures/demo.gif)
 
@@ -110,6 +112,26 @@ questions in plain language comes next.
   part of the value is not reliable yet, as the project log explains.
 
   ![Expected threat of each zone of the pitch](docs/figures/xt_grid.png)
+- **A scouting assistant with RAG.** The English Wikipedia pages of the
+  players are linked to the StatsBomb names with checks on the name, the
+  word footballer and the club, which finds a page for 99% of the 2,182
+  players. They are cut into 30,579 passages and embedded with a
+  multilingual model that runs on a laptop. A question finds the closest
+  passages by meaning and by keywords (BM25) together, then an LLM answers
+  from those passages only and cites them. Asked about something the pages
+  don't say, it says so instead of making it up.
+
+  The search was measured on 30 questions with known answers, as the share
+  of questions with a right player in the first five passages.
+
+  | Search | Right player in the first 5 |
+  |---|---|
+  | By meaning (embeddings) | 73% |
+  | By keywords (BM25) | 53% |
+  | **Hybrid, used by the assistant** | **80%** |
+
+  Questions in French are the weak point at 50%, since keywords can't match
+  French words with English pages.
 
 Every step, decision and result is written up in the
 [project log](docs/project_log.md).
@@ -130,21 +152,24 @@ Every step, decision and result is written up in the
    A first version with expected threat and VAEP is done. Tuning, ratings
    per 90 minutes and a transformer on longer sequences come later.
 6. **Scouting assistant.** Ask questions about players in plain language.
-   An LLM agent queries the action values and searches texts about the
-   players with RAG.
+   RAG over the players' Wikipedia pages with sourced answers is done and
+   evaluated. Better answers to questions in French, an agent that also
+   queries the action values and a chat page in the demo come next.
 
 ## Stack
 
 Python, SQL (DuckDB), pandas, scikit-learn, PyTorch, MLflow, FastAPI,
 Docker, Streamlit, matplotlib / mplsoccer, pytest, GitHub Actions, uv and
-Git. An LLM agent with RAG comes later.
+Git. For the assistant, sentence-transformers for the embeddings, BM25 for
+the keyword search and an LLM on Groq called through the OpenAI client.
 
 ## Project structure
 
 ```
-src/football_ai/    reusable code: features, xG and action value models, MLflow tracking, the API
+src/football_ai/    reusable code: features, xG and action value models, the assistant, MLflow tracking, the API
 app/                the Streamlit demo and its pitch component
 models/             the trained xG model served by the API
+evaluation/         the questions used to measure the assistant's search
 tests/              pytest tests, run on every pull request
 scripts/            data loading, exploration, training and evaluation
 sql/schema.sql      database schema
@@ -173,6 +198,16 @@ uv run mlflow ui --backend-store-uri sqlite:///mlflow.db   # browse the runs
 uv run pytest                               # run the tests
 ```
 
+The assistant needs a free API key from [Groq](https://console.groq.com),
+written as `GROQ_API_KEY=...` in a `.env` file at the root of the project.
+
+```bash
+uv run python scripts/19_fetch_player_pages.py    # the players' Wikipedia pages (~30 min)
+uv run python scripts/20_index_player_pages.py    # passages and embeddings (~45 min on a laptop)
+uv run python scripts/21_ask.py "Which goalkeepers are good at saving penalties?"
+uv run python scripts/22_evaluate_retrieval.py    # measure the search
+```
+
 The demo needs neither the data nor the scripts above since the trained
 model is in `models/`. With [Docker](https://docs.docker.com/get-docker/):
 
@@ -186,3 +221,9 @@ Data provided by [StatsBomb](https://statsbomb.com) through its
 [open data](https://github.com/statsbomb/open-data) repository. The 2015/16
 seasons are used to show the method and the same pipeline could run on more
 recent data.
+
+The assistant reads the players' pages from
+[Wikipedia](https://en.wikipedia.org), whose text is available under the
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) licence. The
+pages are downloaded into the local database and are not stored in this
+repository. Every answer links to the pages it comes from.
