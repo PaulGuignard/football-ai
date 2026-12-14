@@ -38,6 +38,16 @@ since. Do not present anything as today's situation.
 - Answer in the language of the question, in a few short sentences or a short list."""
 
 
+REWRITE_INSTRUCTIONS = """Rewrite the user's question as a short English search \
+query for English Wikipedia pages about footballers. Keep every name, club, \
+nickname, number and season that the question gives. Use the words a \
+Wikipedia article would use.
+
+Never add a player's name that is not in the question, even if you think you \
+know the answer: the search has to find it. Do not add words such as \
+"Wikipedia", "article" or "query". Answer with the query only."""
+
+
 @dataclass
 class Answer:
     """What the assistant says, and the passages it was given."""
@@ -71,6 +81,22 @@ def build_messages(question: str, passages: pd.DataFrame) -> list[dict]:
         {"role": "user", "content": f"Passages:\n\n{format_passages(passages)}\n\n"
                                     f"Question: {question}"},
     ]
+
+
+def rewrite_question(client: OpenAI, model: str, question: str) -> str:
+    """The question as an English search query, in the words of the pages.
+
+    The passages are in English, and a short question in French finds them
+    less well than the same idea written the way Wikipedia writes it.
+    """
+    response = client.chat.completions.create(
+        model=model,
+        messages=[{"role": "system", "content": REWRITE_INSTRUCTIONS},
+                  {"role": "user", "content": question}],
+        temperature=0,
+        reasoning_effort="low",
+    )
+    return tidy(response.choices[0].message.content).strip('"')
 
 
 def tidy(text: str) -> str:
