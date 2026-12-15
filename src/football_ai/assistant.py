@@ -21,6 +21,7 @@ from dotenv import load_dotenv
 from openai import OpenAI
 
 from football_ai.retrieval import KeywordIndex, embed_query, hybrid_search, search
+from football_ai.translation import translate_question
 
 DEFAULT_BASE_URL = "https://api.groq.com/openai/v1"
 # Groq retired its Llama models in August 2026 and points to this one instead
@@ -39,22 +40,13 @@ since. Do not present anything as today's situation.
 - Answer in the language of the question, in a few short sentences or a short list."""
 
 
-REWRITE_INSTRUCTIONS = """Rewrite the user's question as a short English search \
-query for English Wikipedia pages about footballers. Keep every name, club, \
-nickname, number and season that the question gives. Use the words a \
-Wikipedia article would use.
-
-Never add a player's name that is not in the question, even if you think you \
-know the answer: the search has to find it. Do not add words such as \
-"Wikipedia", "article" or "query". Answer with the query only."""
-
-
 @dataclass
 class Answer:
-    """What the assistant says, and the passages it was given."""
+    """What the assistant says, the passages it was given and what was searched."""
 
     text: str
     passages: pd.DataFrame
+    searched: str
 
 
 def make_client() -> tuple[OpenAI, str]:
@@ -84,22 +76,6 @@ def build_messages(question: str, passages: pd.DataFrame) -> list[dict]:
     ]
 
 
-def rewrite_question(client: OpenAI, model: str, question: str) -> str:
-    """The question as an English search query, in the words of the pages.
-
-    The passages are in English, and a short question in French finds them
-    less well than the same idea written the way Wikipedia writes it.
-    """
-    response = client.chat.completions.create(
-        model=model,
-        messages=[{"role": "system", "content": REWRITE_INSTRUCTIONS},
-                  {"role": "user", "content": question}],
-        temperature=0,
-        reasoning_effort="low",
-    )
-    return tidy(response.choices[0].message.content).strip('"')
-
-
 def tidy(text: str) -> str:
     """The answer with plain [1] citations.
 
@@ -112,18 +88,23 @@ def tidy(text: str) -> str:
 
 
 def ask(question: str, con: duckdb.DuckDBPyConnection, embedder, client: OpenAI,
-        model: str, index: KeywordIndex | None = None, k: int = PASSAGES) -> Answer:
+        model: str, index: KeywordIndex | None = None, names: set[str] | None = None,
+        k: int = PASSAGES) -> Answer:
     """Find the passages for a question and have the LLM answer from them.
 
     With a keyword index the search is hybrid, the method that found the
-    right player most often in the evaluation (80% of questions against 73%
-    for meaning alone). Without one it searches by meaning only.
+    right player most often in the evaluation. Without one it searches by
+    meaning only. With the players' names the question is first translated
+    into English for the search, and checked so the translation can't slip
+    in an answer. The LLM always reads the question as it was asked, so it
+    answers in that language.
     """
-    vector = embed_query(embedder, question)
+    searched = question if names is None else translate_question(client, model, question, names)
+    vector = embed_query(embedder, searched)
     if index is None:
         passages = search(con, vector, k=k)
     else:
-        passages = hybrid_search(con, index, vector, question, k=k)
+        passages = hybrid_search(con, index, vector, searched, k=k)
     response = client.chat.completions.create(
         model=model,
         messages=build_messages(question, passages),
@@ -131,4 +112,5 @@ def ask(question: str, con: duckdb.DuckDBPyConnection, embedder, client: OpenAI,
         # The free plan counts tokens: little thinking is needed to read six passages
         reasoning_effort="low",
     )
-    return Answer(text=tidy(response.choices[0].message.content), passages=passages)
+    return Answer(text=tidy(response.choices[0].message.content), passages=passages,
+                  searched=searched)
