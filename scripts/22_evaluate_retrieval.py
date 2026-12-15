@@ -1,10 +1,12 @@
 """Compare the ways of searching the passages on 30 questions with known answers.
 
 Five methods: by meaning, by keywords, both together, and the first and the
-third with the question first rewritten in English by the LLM. Each one is
-logged as a run in the MLflow experiment "rag-retrieval".
+third with the question first translated into English by the LLM. A
+translation that adds a player's name the question didn't give is thrown
+away and the question is searched as asked (see translation.py). Each method
+is logged as a run in the MLflow experiment "rag-retrieval".
 
-The rewritten questions are kept in evaluation/rewritten_questions.json, so
+The LLM's translations are kept in evaluation/translated_questions.json, so
 running the script again costs no LLM call and gives the same numbers.
 
 Usage:
@@ -21,7 +23,7 @@ import duckdb
 import mlflow
 import pandas as pd
 
-from football_ai.assistant import make_client, rewrite_question
+from football_ai.assistant import make_client
 from football_ai.evaluation import DEPTH, first_hit, load_questions, summarize
 from football_ai.retrieval import (
     dense_ranking,
@@ -32,11 +34,12 @@ from football_ai.retrieval import (
     passages_by_id,
 )
 from football_ai.tracking import use_experiment
+from football_ai.translation import leaked_names, player_names, raw_translation
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DB_PATH = PROJECT_ROOT / "data" / "football.duckdb"
 QUESTIONS_PATH = PROJECT_ROOT / "evaluation" / "rag_questions.json"
-REWRITES_PATH = PROJECT_ROOT / "evaluation" / "rewritten_questions.json"
+TRANSLATIONS_PATH = PROJECT_ROOT / "evaluation" / "translated_questions.json"
 
 
 def known_pages(con: duckdb.DuckDBPyConnection, questions: list[dict]) -> list[dict]:
@@ -57,19 +60,19 @@ def known_pages(con: duckdb.DuckDBPyConnection, questions: list[dict]) -> list[d
     return kept
 
 
-def rewritten(questions: list[dict]) -> dict[str, str]:
-    """Each question rewritten in English, from the file or from the LLM."""
-    cache = json.loads(REWRITES_PATH.read_text(encoding="utf-8")) if REWRITES_PATH.exists() else {}
+def translations(questions: list[dict]) -> dict[str, str]:
+    """The LLM's translation of each question, from the file or from the LLM."""
+    path = TRANSLATIONS_PATH
+    cache = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     todo = [q["question"] for q in questions if q["question"] not in cache]
     if todo:
         client, model = make_client()
         for question in todo:
-            cache[question] = rewrite_question(client, model, question)
+            cache[question] = raw_translation(client, model, question)
             print(f"  {question}\n    -> {cache[question]}")
             # The free plan allows 30 calls a minute
             time.sleep(2.5)
-        REWRITES_PATH.write_text(json.dumps(cache, ensure_ascii=False, indent=2) + "\n",
-                                 encoding="utf-8")
+        path.write_text(json.dumps(cache, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return cache
 
 
@@ -77,24 +80,31 @@ def main() -> None:
     """Score every method on every question, print the table, log to MLflow."""
     with duckdb.connect(str(DB_PATH), read_only=True) as con:
         questions = known_pages(con, load_questions(QUESTIONS_PATH))
-        rewrites = rewritten(questions)
+        raw = translations(questions)
+        names = player_names(con)
+        english = {}
+        for question in (q["question"] for q in questions):
+            leaks = leaked_names(question, raw[question], names)
+            english[question] = question if leaks else raw[question]
+            if leaks:
+                print(f"  translation dropped, it adds {leaks}: {question}")
         embedder = load_model()
         index = keyword_index(con)
 
-        def methods(text: str, english: str) -> dict[str, list[int]]:
+        def methods(text: str, translated: str) -> dict[str, list[int]]:
             meaning = dense_ranking(con, embed_query(embedder, text))
-            meaning_en = dense_ranking(con, embed_query(embedder, english))
+            meaning_en = dense_ranking(con, embed_query(embedder, translated))
             return {
                 "meaning": meaning,
                 "keywords": index.ranking(text),
                 "hybrid": fuse([meaning, index.ranking(text)]),
-                "meaning, rewritten": meaning_en,
-                "hybrid, rewritten": fuse([meaning_en, index.ranking(english)]),
+                "meaning, translated": meaning_en,
+                "hybrid, translated": fuse([meaning_en, index.ranking(translated)]),
             }
 
         rows, tops = [], {}
         for question in questions:
-            rankings = methods(question["question"], rewrites[question["question"]])
+            rankings = methods(question["question"], english[question["question"]])
             for method, ids in rankings.items():
                 titles = list(passages_by_id(con, ids[:DEPTH])["title"])
                 rows.append({"method": method, "id": question["id"],

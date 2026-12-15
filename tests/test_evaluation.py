@@ -1,12 +1,9 @@
 """Tests for scoring the search, for keyword search and for merging rankings."""
 
-from types import SimpleNamespace
-
 import duckdb
 import pandas as pd
 import pytest
 
-from football_ai.assistant import rewrite_question
 from football_ai.evaluation import first_hit, summarize
 from football_ai.retrieval import KeywordIndex, fuse, passages_by_id
 
@@ -69,12 +66,3 @@ def test_passages_come_back_in_the_order_asked():
     """)
     assert list(passages_by_id(con, [3, 1])["title"]) == ["C", "A"]
     assert passages_by_id(con, []).empty
-
-
-def test_a_rewritten_question_loses_its_quotes():
-    """The LLM sometimes wraps the query in quotes, which would become search words."""
-    message = SimpleNamespace(content='"goalkeeper penalty saves"')
-    client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(
-        create=lambda **_: SimpleNamespace(choices=[SimpleNamespace(message=message)]))))
-    assert rewrite_question(client, "m", "un gardien qui arrête les penaltys") == (
-        "goalkeeper penalty saves")
