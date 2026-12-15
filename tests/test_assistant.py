@@ -110,3 +110,29 @@ def test_with_a_keyword_index_the_search_is_hybrid():
     answer = ask("Who is El Niño?", con, embedder, client, "m", index=index, k=2)
     assert set(answer.passages["title"]) == {"Petr Čech", "Fernando Torres"}
     assert answer.passages["title"].iloc[0] == "Fernando Torres"
+
+
+def test_the_search_uses_the_translation_and_the_llm_the_question():
+    """The search reads English, the LLM still gets the French question to answer in French."""
+    con = duckdb.connect()
+    con.execute("""
+        CREATE TABLE player_chunks AS
+        SELECT * FROM (VALUES
+            ('Riyad Mahrez', 'Style of play', 'A winger.', 'u1', [1.0, 0.0]::FLOAT[2])
+        ) AS t(title, section, text, url, embedding)
+    """)
+    seen = []
+    embedder = SimpleNamespace(encode=lambda text, **_: seen.append(text) or np.array([1.0, 0.0]))
+    sent = []
+
+    def create(**kwargs):
+        sent.append(kwargs["messages"])
+        reply = "fast winger" if len(sent) == 1 else "Mahrez [1]."
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=reply))])
+
+    client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    answer = ask("un ailier rapide", con, embedder, client, "m", names={"Mahrez"}, k=1)
+
+    assert answer.searched == "fast winger"
+    assert seen == ["query: fast winger"]
+    assert sent[1][1]["content"].endswith("Question: un ailier rapide")

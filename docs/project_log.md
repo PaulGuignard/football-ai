@@ -1140,3 +1140,56 @@ French words with English pages.
 is checked for added names or with a reranker that reads the best passages
 again. Then turn the assistant into an agent that can also query the action
 values, and give it a chat page in the demo.
+
+## Questions in French (15/12)
+
+`src/football_ai/translation.py`, `scripts/21_ask.py`,
+`scripts/22_evaluate_retrieval.py`
+
+**The problem.** The hybrid search found a right player for 95% of the
+questions in English but only half of those in French. Keywords can't match
+"ailier" with "winger", so a question in French relies on the embeddings
+alone.
+
+**A translation the LLM can't use to answer.** The rewriting tried earlier
+helped French but let the LLM write the answer into the search. Two changes
+fix that. The LLM is now asked to translate word for word and nothing else,
+which is a much narrower task than writing a search query. Its translation
+is then checked by code against the names of every player with a page, full
+names and surnames. A name that is in the translation but not in the
+question is a guess, and the question is then searched as it was asked.
+Names are matched with their capital letters so that "a young striker" is
+not taken for Ashley Young, and a name already in the question such as
+Thierry Henry is not a leak. The LLM that writes the answer still reads the
+question as it was asked, so it answers in French.
+
+**Results.** None of the 30 translations added a name. Questions in English
+came back unchanged.
+
+| Search | Hit rate at 5 | Facts | Profiles | In English | In French | MRR |
+|---|---|---|---|---|---|---|
+| Hybrid | 80% | 93% | 67% | 95% | 50% | 0.49 |
+| **Hybrid, translated** | **90%** | **100%** | 80% | 95% | **80%** | **0.61** |
+
+The whole gain comes from the questions in French, which go from 5 right
+out of 10 to 8. The questions in English are the same in both rows and get
+the same score. That is only three questions, but the reason is clear, since
+once translated a question in French can use the keywords too.
+
+The three questions still counted as missed are arguably right. The two
+asking for a central defender strong in the air found Aké, Tomori, Rüdiger,
+Astori and Thiago Silva, and the fast winger who dribbles found Gervinho,
+Mertens and Mbappé. They are not in my lists of accepted players, which I
+keep as they were.
+
+Asked "Quels ailiers sont connus pour leur dribble ?", the assistant now
+finds Willian, Di María, Grealish, Alexis Sánchez and Mahrez, against one
+right player before. It left out the one passage about a defender.
+
+**Decision.** The assistant translates every question before the hybrid
+search. It costs one more call to the LLM per question, well within the
+free plan.
+
+**Next.** An agent that can also query the action values, so a question
+like "which wingers create the most danger and how do they play" can use
+both the numbers and the texts.

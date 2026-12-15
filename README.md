@@ -124,14 +124,16 @@ values comes next.
   The search was measured on 30 questions with known answers, as the share
   of questions with a right player in the first five passages.
 
-  | Search | Right player in the first 5 |
-  |---|---|
-  | By meaning (embeddings) | 73% |
-  | By keywords (BM25) | 53% |
-  | **Hybrid, used by the assistant** | **80%** |
+  | Search | Right player in the first 5 | Questions in French |
+  |---|---|---|
+  | By meaning (embeddings) | 73% | 60% |
+  | By keywords (BM25) | 53% | 30% |
+  | Hybrid | 80% | 50% |
+  | **Hybrid with the question translated, used by the assistant** | **90%** | **80%** |
 
-  Questions in French are the weak point at 50%, since keywords can't match
-  French words with English pages.
+  Questions in French are first translated into English by the LLM. Code
+  then checks that the translation adds no player's name, so the LLM can't
+  slip its own guess into the search.
 
 Every step, decision and result is written up in the
 [project log](docs/project_log.md).
@@ -153,8 +155,8 @@ Every step, decision and result is written up in the
    per 90 minutes and a transformer on longer sequences come later.
 6. **Scouting assistant.** Ask questions about players in plain language.
    RAG over the players' Wikipedia pages with sourced answers is done and
-   evaluated. Better answers to questions in French, an agent that also
-   queries the action values and a chat page in the demo come next.
+   evaluated, in English and in French. An agent that also queries the
+   action values and a chat page in the demo come next.
 
 ## Stack
 
